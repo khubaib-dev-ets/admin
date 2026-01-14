@@ -2,48 +2,48 @@ import React from "react";
 import { ArrowLeft } from "lucide-react";
 
 export default function ConsumerDetailed({ consumer, onBack }) {
-  const bookingActivity = [
-    {
-      id: 1,
-      agent: "Amanda Greene",
-      email: "amandagreene@ymail.com",
-      date: "Oct 30, 2025",
-      status: "Completed",
-      outcome: "Converted",
-    },
-    {
-      id: 2,
-      agent: "John Carter",
-      email: "johncarter@gmail.com",
-      date: "Oct 10, 2025",
-      status: "Completed",
-      outcome: "Unconverted",
-    },
-    {
-      id: 3,
-      agent: "Sofia Martinez",
-      email: "sofiamartinez@ymail.com",
-      date: "July 25, 2025",
-      status: "Completed",
-      outcome: "Converted",
-    },
-    {
-      id: 4,
-      agent: "Brian Douglas",
-      email: "briandouglas@gmail.com",
-      date: "May 02, 2025",
-      status: "Completed",
-      outcome: "In Progress",
-    },
-    {
-      id: 5,
-      agent: "Alicia Sharma",
-      email: "aliciasharma@ymail.com",
-      date: "Apr 14, 2025",
-      status: "Canceled",
-      outcome: "-",
-    },
-  ];
+  // const bookingActivity = [
+  //   {
+  //     id: 1,
+  //     agent: "Amanda Greene",
+  //     email: "amandagreene@ymail.com",
+  //     date: "Oct 30, 2025",
+  //     status: "Completed",
+  //     outcome: "Converted",
+  //   },
+  //   {
+  //     id: 2,
+  //     agent: "John Carter",
+  //     email: "johncarter@gmail.com",
+  //     date: "Oct 10, 2025",
+  //     status: "Completed",
+  //     outcome: "Unconverted",
+  //   },
+  //   {
+  //     id: 3,
+  //     agent: "Sofia Martinez",
+  //     email: "sofiamartinez@ymail.com",
+  //     date: "July 25, 2025",
+  //     status: "Completed",
+  //     outcome: "Converted",
+  //   },
+  //   {
+  //     id: 4,
+  //     agent: "Brian Douglas",
+  //     email: "briandouglas@gmail.com",
+  //     date: "May 02, 2025",
+  //     status: "Completed",
+  //     outcome: "In Progress",
+  //   },
+  //   {
+  //     id: 5,
+  //     agent: "Alicia Sharma",
+  //     email: "aliciasharma@ymail.com",
+  //     date: "Apr 14, 2025",
+  //     status: "Canceled",
+  //     outcome: "-",
+  //   },
+  // ];
 
   return (
     <div className="bg-[#F5F7FB] min-h-full p-4">
@@ -54,7 +54,7 @@ export default function ConsumerDetailed({ consumer, onBack }) {
 
       {/* Top Summary Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
-        
+
         {/* Profile Card */}
         <div className="bg-white border border-gray-200 rounded-xl p-5 flex flex-col">
           <div className="flex items-center gap-4">
@@ -65,7 +65,7 @@ export default function ConsumerDetailed({ consumer, onBack }) {
             <div>
               <h3 className="text-base font-semibold text-gray-900">{consumer.name}</h3>
               <p className="text-sm text-gray-500">{consumer.email}</p>
-              <p className="text-sm text-gray-500">(305) 748-9126</p>
+              <p className="text-sm text-gray-500">{consumer.phone}</p>
             </div>
           </div>
 
@@ -73,15 +73,15 @@ export default function ConsumerDetailed({ consumer, onBack }) {
             <p className="text-xs text-gray-500 mb-1">
               Booked Call with agent – Nov 05, 2025
             </p>
-            <button className="text-red-500 text-xs font-medium hover:underline">
+            {/* <button className="text-red-500 text-xs font-medium hover:underline">
               Deactivate Profile
-            </button>
+            </button> */}
           </div>
         </div>
 
         {/* Stats Card */}
         <div className="bg-white border border-gray-200 rounded-xl p-5 flex flex-col gap-6 justify-center">
-          
+
           {/* Total Bookings */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

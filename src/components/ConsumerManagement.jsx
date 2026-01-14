@@ -1,19 +1,126 @@
-import React, { useState } from "react";
-import { Eye } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Eye, RotateCcw, CheckCircle, AlertCircle, X } from "lucide-react";
 import ConsumerDetailed from "./ConsumerDetailed";
+import { listConsumers, updateConsumerStatus } from "../services/adminapi";
 
 export default function ConsumerManagement() {
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
+  const [sortConfig, setSortConfig] = useState({ key: "joined", direction: "desc" });
   const [selectedConsumer, setSelectedConsumer] = useState(null);
+  const [consumers, setConsumers] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-  const consumers = [
-    { id: 1, name: "Amanda Greene", email: "amandagreene@mail.com", bookings: 13, rate: 50, source: "Website" },
-    { id: 2, name: "John Carter", email: "johncarter@mail.com", bookings: 20, rate: 0, source: "Application" },
-    { id: 3, name: "Sofia Martinez", email: "sofiamartinez@mail.com", bookings: 4, rate: 60, source: "Application" },
-    { id: 4, name: "Brian Douglas", email: "briandouglas@mail.com", bookings: 10, rate: 75, source: "Website" },
-    { id: 5, name: "Alicia Sharma", email: "aliciasharma@mail.com", bookings: 9, rate: 66, source: "Application" },
-    { id: 6, name: "Emily Zhang", email: "emilyz@mail.com", bookings: 11, rate: 72, source: "Application" },
-  ];
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  // Custom Modal State
+  const [modalConfig, setModalConfig] = useState({
+    show: false,
+    type: "info",
+    title: "",
+    message: "",
+    onConfirm: null,
+    showCancel: false
+  });
+
+  const showAlert = (title, message, type = "info") => {
+    setModalConfig({
+      show: true,
+      title,
+      message,
+      type,
+      showCancel: false,
+      onConfirm: () => setModalConfig(prev => ({ ...prev, show: false }))
+    });
+  };
+
+  useEffect(() => {
+    fetchConsumers();
+  }, []);
+
+  const fetchConsumers = async () => {
+    setLoading(true);
+    try {
+      const res = await listConsumers();
+      if (res.data?.isSuccess) {
+        const mapped = (res.data.data || []).map(c => {
+          // Try multiple possible date fields
+          const dateValue = c.CreatedAt || c.createdAt || c.CreatedDate || c.JoinedDate || c.RegisteredDate;
+          let formattedDate = "N/A";
+          let timestamp = 0;
+
+          if (dateValue) {
+            try {
+              const date = new Date(dateValue);
+              if (!isNaN(date.getTime())) {
+                formattedDate = date.toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric'
+                });
+                timestamp = date.getTime();
+              }
+            } catch (err) {
+              console.error("Date parsing error for consumer:", c, err);
+            }
+          }
+
+          // Flexible ID detection
+          const findKey = (obj, keyPart) => Object.keys(obj).find(k => k.toLowerCase().includes(keyPart.toLowerCase()));
+          const idKey = findKey(c, "id") || findKey(c, "user") || "Id";
+
+          return {
+            id: c[idKey] || c.Id || c.UserId || c.userId || c.id || "unknown",
+            raw: c,
+            name: `${c.FirstName || ""} ${c.LastName || ""}`.trim() || "Unknown",
+            email: c.Email || "N/A",
+            phone: c.PhoneNo || c.Phone || "N/A",
+            status: c.IsActive === true || c.isActive === true ? "Active" : "Inactive",
+            joined: formattedDate,
+            joinedTimestamp: timestamp
+          };
+        });
+
+        // Sort newest first by default
+        const sortedMapped = mapped.sort((a, b) => b.joinedTimestamp - a.joinedTimestamp);
+
+        setConsumers(sortedMapped);
+      }
+    } catch (err) {
+      console.error("Failed to fetch consumers:", err);
+      showAlert("Error", "Failed to load consumers. Please try again.", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (consumerId, newStatus) => {
+    if (!consumerId || consumerId === "unknown") {
+      showAlert("Error", "Cannot update: Consumer ID is missing.", "error");
+      return;
+    }
+
+    try {
+      const isActive = newStatus === "Active";
+      const response = await updateConsumerStatus(consumerId, isActive);
+
+      if (response.data?.isSuccess || response.status === 200) {
+        setConsumers(prev =>
+          prev.map(c =>
+            c.id === consumerId ? { ...c, status: newStatus } : c
+          )
+        );
+        showAlert("Success", `Status changed to ${newStatus}`, "success");
+      } else {
+        throw new Error(response.data?.message || "Update failed");
+      }
+    } catch (error) {
+      console.error("Status update failed:", error);
+      const msg = error.response?.data?.message || error.message || "Failed to update status";
+      showAlert("Error", msg, "error");
+    }
+  };
 
   const handleSort = (key) => {
     let direction = "asc";
@@ -23,33 +130,39 @@ export default function ConsumerManagement() {
     setSortConfig({ key, direction });
   };
 
-  const sortedData = [...consumers].sort((a, b) => {
+  const filteredData = consumers.filter(item =>
+    item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    item.email?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const sortedData = [...filteredData].sort((a, b) => {
     if (!sortConfig.key) return 0;
-    const valA = a[sortConfig.key];
-    const valB = b[sortConfig.key];
-    if (typeof valA === "string") {
-      return sortConfig.direction === "asc"
-        ? valA.localeCompare(valB)
-        : valB.localeCompare(valA);
+
+    let A = a[sortConfig.key];
+    let B = b[sortConfig.key];
+
+    // Special handling for date column
+    if (sortConfig.key === "joined") {
+      A = a.joinedTimestamp || 0;
+      B = b.joinedTimestamp || 0;
+    }
+
+    if (sortConfig.direction === "asc") {
+      return A > B ? 1 : A < B ? -1 : 0;
     } else {
-      return sortConfig.direction === "asc" ? valA - valB : valB - valA;
+      return A < B ? 1 : A > B ? -1 : 0;
     }
   });
 
-  const handleView = (consumer) => {
-    setSelectedConsumer(consumer);
-  };
+  const totalItems = sortedData.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedData = sortedData.slice(startIndex, startIndex + itemsPerPage);
 
-  const SortIcon = ({ columnKey }) => {
-    if (sortConfig.key !== columnKey) {
-      return <span className="ml-1 text-gray-300">▲▼</span>;
-    }
-    return sortConfig.direction === "asc" ? (
-      <span className="ml-1 text-[#2A6EEA]">▲</span>
-    ) : (
-      <span className="ml-1 text-[#2A6EEA]">▼</span>
-    );
-  };
+  const SortIcon = ({ columnKey }) =>
+    sortConfig.key !== columnKey
+      ? <span className="ml-1 text-gray-300">▲▼</span>
+      : <span className="ml-1 text-[#2A6EEA]">{sortConfig.direction === "asc" ? "▲" : "▼"}</span>;
 
   if (selectedConsumer) {
     return (
@@ -62,58 +175,77 @@ export default function ConsumerManagement() {
 
   return (
     <div className="bg-[#F5F7FB] min-h-full p-4">
-      {/* Page Header */}
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold text-[#154270]">
-          Consumer <span className="text-[#59AC78]">Management</span>
-        </h2>
-      </div>
+      <h2 className="text-lg font-semibold text-[#154270] mb-6">
+        Consumer <span className="text-[#59AC78]">Management</span>
+      </h2>
 
-      {/* Table Card */}
-      <div className="bg-white rounded-xl border border-gray-200 p-15 shadow-sm">
-        <h3 className="text-base font-semibold text-gray-800 mb-4">Consumers</h3>
+      <div className="bg-white rounded-xl p-5 shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-semibold text-gray-800">Consumers</h3>
+          <div className="flex gap-3">
+            <input
+              type="text"
+              placeholder="Search Consumer"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#2A6EEA] w-64"
+            />
+            <button
+              onClick={fetchConsumers}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2 text-sm border border-[#2A6EEA] text-[#2A6EEA] rounded-md hover:bg-blue-50"
+            >
+              <RotateCcw size={16} className={loading ? "animate-spin" : ""} />
+              {loading ? "Fetching..." : "Refresh"}
+            </button>
+          </div>
+        </div>
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm border-collapse">
             <thead className="bg-[#EDF6FF] border-b text-gray-600">
               <tr>
-                <Th>S No.</Th>
-                <Th sortable onClick={() => handleSort("name")}>
-                  Name <SortIcon columnKey="name" />
-                </Th>
-                <Th sortable onClick={() => handleSort("email")}>
+                <th className="text-left font-medium py-2.5 px-3">S No.</th>
+                <th className="text-left font-medium py-2.5 px-3 cursor-pointer" onClick={() => handleSort("name")}>
+                  Consumer <SortIcon columnKey="name" />
+                </th>
+                <th className="text-left font-medium py-2.5 px-3 cursor-pointer" onClick={() => handleSort("email")}>
                   Email <SortIcon columnKey="email" />
-                </Th>
-                <Th sortable onClick={() => handleSort("bookings")}>
-                  Total Bookings <SortIcon columnKey="bookings" />
-                </Th>
-                <Th sortable onClick={() => handleSort("rate")}>
-                  Conversion Rate <SortIcon columnKey="rate" />
-                </Th>
-                <Th sortable onClick={() => handleSort("source")}>
-                  Signup Source <SortIcon columnKey="source" />
-                </Th>
-                <Th className="text-right pr-6">Action</Th>
+                </th>
+                <th className="text-left font-medium py-2.5 px-3 cursor-pointer" onClick={() => handleSort("phone")}>
+                  Phone <SortIcon columnKey="phone" />
+                </th>
+                <th className="text-left font-medium py-2.5 px-3">Status</th>
+                <th className="text-left font-medium py-2.5 px-3 cursor-pointer" onClick={() => handleSort("joined")}>
+                  Joined On <SortIcon columnKey="joined" />
+                </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-100 pt-60">
-              {sortedData.map((c, index) => (
-                <tr key={c.id} className="hover:bg-gray-50 transition">
-                  <Td>{index + 1}</Td>
-                  <Td className="font-medium text-gray-900">{c.name}</Td>
-                  <Td className="text-gray-600">{c.email}</Td>
-                  <Td>{String(c.bookings).padStart(2, "0")}</Td>
-                  <Td>{c.rate}%</Td>
-                  <Td>{c.source}</Td>
-                  <Td className="text-right pr-4">
-                    <button
-                      onClick={() => handleView(c)}
-                      className="p-2 rounded-md bg-[#E7F7EC] text-[#59AC78] hover:bg-[#D4F3DD]"
+            <tbody className="divide-y divide-gray-100">
+              {paginatedData.map((c, index) => (
+                <tr key={c.id} className="hover:bg-gray-50">
+                  <td className="py-2.5 px-3 text-gray-700">{startIndex + index + 1}</td>
+                  <td className="py-2.5 px-3 text-gray-700 font-medium">{c.name}</td>
+                  <td className="py-2.5 px-3 text-gray-700">{c.email}</td>
+                  <td className="py-2.5 px-3 text-gray-700">{c.phone}</td>
+
+                  <td className="py-2.5 px-3">
+                    <select
+                      value={c.status}
+                      onChange={(e) => handleStatusChange(c.id, e.target.value)}
+                      className={`px-3 py-1 text-xs rounded-md border cursor-pointer
+                        ${c.status === "Active"
+                          ? "bg-[#E7F7EC] text-[#59AC78] border-[#C4EAD0]"
+                          : "bg-red-50 text-red-600 border-red-200"
+                        }`}
                     >
-                      <Eye size={16} />
-                    </button>
-                  </Td>
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </td>
+
+                  <td className="py-2.5 px-3 text-gray-700">{c.joined}</td>
                 </tr>
               ))}
             </tbody>
@@ -121,102 +253,75 @@ export default function ConsumerManagement() {
         </div>
 
         {/* Pagination */}
-        <div className="flex justify-between items-center mt-4 text-sm text-gray-600">
-          <p>Showing 1 to 6 of 11 entries</p>
-          <div className="flex items-center space-x-3">
+        <div className="flex justify-between items-center mt-6">
+          <p className="text-sm text-gray-500">
+            Showing {totalItems === 0 ? 0 : startIndex + 1} to{" "}
+            {Math.min(startIndex + itemsPerPage, totalItems)} of {totalItems}
+          </p>
 
-  {/* Previous Button */}
-<div className="flex items-center space-x-4">
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className={`px-4 py-2 rounded-md border text-sm font-medium transition-colors
+                ${currentPage === 1 ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-[#84BC9C] text-[#84BC9C] hover:bg-[#E7F7EC]"}`}
+            >
+              Previous
+            </button>
 
-  {/* Previous */}
-  <button
-    className="
-      px-6 py-2
-      rounded-xl
-      border border-[#0A3563]/20
-      text-[#6A8BA3]
-      bg-white
-      font-medium
-      tracking-wide
-      hover:bg-[#F7FAFF]
-      transition-all
-      shadow-sm
-    "
-  >
-    Previous
-  </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                className={`w-10 h-9 rounded-md text-sm font-bold transition-all border
+                  ${currentPage === page
+                    ? "bg-gradient-to-r from-[#154270] to-[#59AC78] text-white border-transparent shadow-md"
+                    : "bg-white border-[#84BC9C] text-[#154270] hover:bg-[#E7F7EC]"}`}
+              >
+                {page}
+              </button>
+            ))}
 
-  {/* Active Page */}
-  <button
-    className="
-      px-6 py-2
-      rounded-xl
-      text-white
-      font-semibold
-      bg-gradient-to-r from-[#154270] via-[#59AC78] to-[#51B77B]
-      shadow-md
-      border border-transparent
-      transition-all
-    "
-  >
-    1
-  </button>
-
-  {/* Inactive Page */}
-  <button
-    className="
-      px-6 py-2
-      rounded-xl
-      border border-[#0A3563]/25
-      text-[#0A3563]
-      bg-white
-      font-medium
-      hover:bg-[#F7FAFF]
-      transition-all
-      shadow-sm
-    "
-  >
-    2
-  </button>
-
-  {/* Next */}
-  <button
-    className="
-      px-6 py-2
-      rounded-xl
-      border border-[#0A3563]/25
-      text-[#0A3563]
-      bg-white
-      font-medium
-      hover:bg-[#F7FAFF]
-      transition-all
-      shadow-sm
-    "
-  >
-    Next
-  </button>
-
-</div>
-
+            <button
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              className={`px-4 py-2 rounded-md border text-sm font-medium transition-colors
+                ${currentPage === totalPages ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-[#84BC9C] text-[#84BC9C] hover:bg-[#E7F7EC]"}`}
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Modal */}
+      {modalConfig.show && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+          <div className="bg-white rounded-3xl w-full max-w-sm shadow-2xl animate-in fade-in zoom-in duration-300 overflow-hidden border border-white/20">
+            <div className="p-8 text-center">
+              <div className={`mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-lg
+                ${modalConfig.type === 'success' ? 'bg-green-50 text-green-500' :
+                  modalConfig.type === 'error' ? 'bg-red-50 text-red-500' :
+                  'bg-blue-50 text-blue-500'}`}>
+                {modalConfig.type === 'success' && <CheckCircle size={32} />}
+                {modalConfig.type === 'error' && <AlertCircle size={32} />}
+                {modalConfig.type === 'info' && <AlertCircle size={32} />}
+              </div>
+              <h3 className="text-xl font-bold text-[#154270] mb-2">{modalConfig.title}</h3>
+              <p className="text-gray-500 text-sm leading-relaxed">{modalConfig.message}</p>
+            </div>
+            <div className="p-6 bg-gray-50/50 flex gap-3">
+              <button
+                onClick={modalConfig.onConfirm}
+                className={`flex-1 py-3 px-4 rounded-2xl text-sm font-bold text-white shadow-xl hover:opacity-90 transition-all
+                  ${modalConfig.type === 'error' ? 'bg-red-500' : 'bg-[#154270]'}`}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-/* ---------- Subcomponents ---------- */
-const Th = ({ children, sortable = false, onClick, className = "" }) => (
-  <th
-    onClick={sortable ? onClick : undefined}
-    className={`text-left font-medium py-2.5 px-3 cursor-${
-      sortable ? "pointer" : "default"
-    } select-none ${className}`}
-  >
-    {children}
-  </th>
-);
-
-const Td = ({ children, className = "" }) => (
-  <td className={`py-2.5 px-3 text-gray-700 ${className}`}>{children}</td>
-);

@@ -1,19 +1,26 @@
-import React, { useEffect, useState } from "react";
-import { Search, SlidersHorizontal, Edit2 } from "lucide-react";
+import { Search, SlidersHorizontal, Edit2, Calendar, X } from "lucide-react";
+import { useState, useEffect } from "react";
 
 export default function SubscriptionManagement() {
   const [subscriptions, setSubscriptions] = useState([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedSub, setSelectedSub] = useState(null);
 
   useEffect(() => {
     setSubscriptions([
-      { id: 1, agent: "Amanda Greene", img: "https://i.pravatar.cc/40?img=12", county: "Miami-Dade", price: 1000, status: "Paid" },
-      { id: 2, agent: "Amanda Greene", img: "https://i.pravatar.cc/40?img=14", county: "Broward", price: 1000, status: "Paid" },
-      { id: 3, agent: "Brian Douglas", img: "https://i.pravatar.cc/40?img=16", county: "Palm Beach", price: 1000, status: "Pending" },
-      { id: 4, agent: "John Carter", img: "https://i.pravatar.cc/40?img=18", county: "Miami-Dade", price: 1000, status: "Paid" },
-      { id: 5, agent: "John Carter", img: "https://i.pravatar.cc/40?img=20", county: "Hillsborough", price: 1000, status: "Paid" },
-      { id: 6, agent: "Sofia Martinez", img: "https://i.pravatar.cc/40?img=22", county: "Broward", price: 1000, status: "Pending" },
+      { id: 1, agent: "Amanda Greene", img: "https://i.pravatar.cc/40?img=12", license: "FL-458721", county: "Miami-Dade", price: 1000, status: "Paid", lastPayment: "Nov 05' 2025", renewal: "Dec 05' 2025" },
+      { id: 2, agent: "Amanda Greene", img: "https://i.pravatar.cc/40?img=14", license: "FL-458721", county: "Broward", price: 1000, status: "Paid", lastPayment: "Nov 05' 2025", renewal: "Dec 05' 2025" },
+      { id: 3, agent: "Brian Douglas", img: "https://i.pravatar.cc/40?img=16", license: "FL-460387", county: "Palm Beach", price: 1000, status: "Pending", lastPayment: "Nov 01' 2025", renewal: "Dec 01' 2025" },
+      { id: 4, agent: "John Carter", img: "https://i.pravatar.cc/40?img=18", license: "FL-462109", county: "Miami-Dade", price: 1000, status: "Paid", lastPayment: "Oct 28' 2025", renewal: "Nov 28' 2025" },
+      { id: 5, agent: "John Carter", img: "https://i.pravatar.cc/40?img=20", license: "FL-462109", county: "Hillsborough", price: 1000, status: "Paid", lastPayment: "Oct 28' 2025", renewal: "Nov 28' 2025" },
+      { id: 6, agent: "Sofia Martinez", img: "https://i.pravatar.cc/40?img=22", license: "FL-453382", county: "Broward", price: 1000, status: "Pending", lastPayment: "Nov 10' 2025", renewal: "Dec 10' 2025" },
     ]);
   }, []);
+
+  const handleEditClick = (sub) => {
+    setSelectedSub(sub);
+    setIsModalOpen(true);
+  };
 
   return (
     <div className="bg-white p-6">
@@ -109,7 +116,10 @@ export default function SubscriptionManagement() {
 
                   {/* ACTION */}
                   <Td>
-                    <button className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[#EAF3FF] text-[#2A6EEA] hover:bg-[#DCE9FF]">
+                    <button
+                      onClick={() => handleEditClick(sub)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[#EAF3FF] text-[#2A6EEA] hover:bg-[#DCE9FF]"
+                    >
                       <Edit2 size={14} />
                     </button>
                   </Td>
@@ -120,9 +130,163 @@ export default function SubscriptionManagement() {
         </div>
 
       </div>
+
+      {/* SUBSCRIPTION FORM MODAL */}
+      {isModalOpen && selectedSub && (
+        <SubscriptionFormModal
+          sub={selectedSub}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
+
+/* ---------------- SUBSCRIPTION FORM MODAL ---------------- */
+
+const SubscriptionFormModal = ({ sub, onClose }) => {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
+        <div className="p-8 relative">
+          {/* Close Icon */}
+          <button
+            onClick={onClose}
+            className="absolute right-6 top-6 p-1 rounded-full text-red-500 hover:bg-red-50 transition"
+          >
+            <X size={20} />
+          </button>
+
+          <h2 className="text-2xl font-bold text-gray-800 text-center mb-10">Subscription Form</h2>
+
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-6">
+              {/* Agent Name */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">Agent Name</label>
+                <input
+                  type="text"
+                  className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                  defaultValue={sub.agent}
+                />
+              </div>
+
+              {/* License No. */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">License No.</label>
+                <input
+                  type="text"
+                  className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                  defaultValue={sub.license || "FL-458721"}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6">
+              {/* Price / Month */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">Price / Month</label>
+                <input
+                  type="text"
+                  className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                  defaultValue={`$ ${sub.price}`}
+                />
+              </div>
+
+              {/* Status */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">Subscription Status</label>
+                <div className="relative">
+                  <select
+                    defaultValue={sub.status}
+                    className="w-full appearance-none px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-600 text-sm focus:outline-none"
+                  >
+                    <option>Paid</option>
+                    <option>Pending</option>
+                    <option>Unpaid</option>
+                  </select>
+                  <img
+                    src="https://img.icons8.com/ios-glyphs/16/9CA3AF/expand-arrow.png"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none w-4"
+                    alt=""
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6">
+              {/* Last Payment Date */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">Last Payment Date</label>
+                <input
+                  type="text"
+                  className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                  defaultValue={sub.lastPayment || "Nov 05' 2025"}
+                />
+              </div>
+
+              {/* Renewal Date */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 mb-2">Renewal Date</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                    defaultValue={sub.renewal || "Dec 05' 2025"}
+                  />
+                  <Calendar size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                </div>
+              </div>
+            </div>
+
+            {/* Stripe Product ID */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-500 mb-2">Stripe Product ID</label>
+              <input
+                type="text"
+                className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                defaultValue="prod_MiamiDade123"
+              />
+            </div>
+
+            {/* Stripe Price ID */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-500 mb-2">Stripe Price ID</label>
+              <input
+                type="text"
+                className="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-gray-400 text-sm focus:outline-none"
+                defaultValue="price_MiamiDade001"
+              />
+            </div>
+
+            {/* View Payment History Link */}
+            {/* <div className="text-center">
+              <button className="text-[#2A6EEA] text-xs font-semibold underline underline-offset-4 hover:text-[#1c4fb3] transition">
+                View Payment History
+              </button>
+            </div> */}
+          </div>
+
+          {/* Actions */}
+          {/* <div className="flex gap-4 mt-10">
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 px-4 border border-red-200 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 transition"
+            >
+              Cancel Subscription
+            </button>
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 px-4 bg-gradient-to-r from-[#154270] to-[#59AC78] text-white rounded-xl text-sm font-semibold shadow-md hover:opacity-90 transition"
+            >
+              Save Changes
+            </button>
+          </div> */}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /* ---------- TABLE CELLS ---------- */
 

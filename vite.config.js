@@ -5,7 +5,7 @@ import path from 'path';
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(),],
-    resolve: {
+  resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@components': path.resolve(__dirname, './src/components'),
@@ -13,4 +13,25 @@ export default defineConfig({
       '@hooks': path.resolve(__dirname, './src/hooks'),
     },
   },
-})
+  server: {
+    port: 3000,
+    strictPort: true,
+    proxy: {
+      '/api': {
+        target: 'https://floridainsuranceadmin.appvertices.dev',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/adminapi': {
+        target: 'https://floridainsuranceadmin.appvertices.dev',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/agentapi': {
+        target: 'https://floridainsuranceadmin.appvertices.dev',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
+});
